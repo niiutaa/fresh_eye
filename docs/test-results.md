@@ -176,6 +176,18 @@ Time limit: 30 minutes in total, 5 minutes per command.
 
 Everything Claude Code gave the first four reviewers before their first action was also searched for terms from the building session. None of the builder's text was found. It did contain the messages the user had typed in that session, because Claude Code adds those in auto mode.
 
+## Breakage the tests miss
+
+A later addition, run with a new reviewer on the correct sample. It found no bugs, and `weak-tests` confirmed five changes that break a requirement while all 4 tests still pass:
+
+| Requirement | Change in `discounts.py` | Normal result | Broken result |
+| :- | :- | :- | :- |
+| Orders of exactly 100.00 get 10% off | `total >= 10000` to `total > 10000` | 9000 | 10000 |
+| The discount must never be more than 50.00 | `discount = min(discount, 5000)` to `pass` | 95000 | 90000 |
+| Smaller orders pay the full subtotal | `total >= 10000` to `total >= 5000` | 9999 | 9000 |
+| Round the discount down | `total // 10` to `-(-total // 10)` | 9009 | 9008 |
+| Work in whole cents | `total // 10` to `total / 10` | 9009 | 9008.1 |
+
 ## Script tests
 
-`tests/run.sh`: 18 tests, all passed.
+`tests/run.sh`: 19 tests, all passed.

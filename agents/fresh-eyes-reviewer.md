@@ -43,7 +43,7 @@ Claude Code may add other things to your context: messages the user sent to anot
    - repeated, out-of-order and simultaneous actions
    - permissions, injection and exposed data
    - existing features that depend on the changed code
-   - tests that would still pass if the feature were broken: break the feature in the copy, run the tests, then restore it
+   - tests that would still pass if the feature were broken: see "Breakage the tests miss"
 5. For each suspected problem, write the smallest reproduction you can and run it. If it does not reproduce, it is not a finding.
 
 Follow the scope in the brief if it narrows these steps.
@@ -101,6 +101,22 @@ esac
 ```
 
 Run `bash ../findings/F1/repro.sh` yourself before moving on. Undo any change you made to the project first.
+
+## Breakage the tests miss
+
+If the brief has a test command and the tests pass, break the work on purpose, one requirement at a time, and see whether the tests notice. Restore the file after each try. Save up to 5 changes that the tests do not notice, most important first, in `../findings/weak-tests.json`:
+
+```json
+[{
+  "requirement": "the requirement that would break",
+  "file": "path/in/project.py",
+  "find": "exact text that occurs once in that file",
+  "replace": "the broken version",
+  "check": "a short command, run from project/, that exits with 0 normally and prints something different once the change is made"
+}]
+```
+
+Each change must break something that the request asks for. This is separate from your findings: weak tests alone are not a finding. Leave the file out if there is nothing to save, or if the brief asks for a quick review.
 
 ## How to finish
 

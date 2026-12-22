@@ -267,6 +267,19 @@ class Verify(Case):
         r = self.finding('if [ $((RANDOM % 2)) = 0 ]; then echo "FRESH-EYES: REPRODUCED"; exit 1; fi\necho "FRESH-EYES: NOT REPRODUCED"', intermittent=True)
         self.assertRegex(r["failure_rate"], r"^\d+ of 20 runs$")
 
+    def test_breakage_the_tests_miss(self):
+        self.write("test_calc.py", "import calc\nassert calc.add(0, 0) == 0\n")
+        self.ready()
+        self.fe("brief", "--run", self.run_id, stdin=json.dumps(dict(requests=["add"], test=["python3 test_calc.py"])))
+        self.fe("setup", "--run", self.run_id)
+        self.assertEqual(self.fe("weak-tests", "--run", self.run_id)["results"], [])
+        base = dict(requirement="adds", file="calc.py", find="a + b", replace="a - b", check="python3 -c 'import calc; print(calc.add(1, 2))'")
+        entries = [base, dict(base, replace="1"), dict(base, replace="b + a"), dict(base, find="zzz"), dict(base, file="../../state.json")]
+        (self.unit / "findings/weak-tests.json").write_text(json.dumps(entries))
+        got = [r["result"].split(":")[0] for r in self.fe("weak-tests", "--run", self.run_id)["results"]]
+        self.assertEqual(got, ["missed by the tests", "caught by the tests", "invalid", "invalid", "invalid"])
+        self.assertIn("a + b", (self.project / "calc.py").read_text())
+
     def test_setup_and_clean(self):
         self.write("other.py", "1\n")
         self.briefed(["mkdir -p lib && echo 1 > lib/dep.txt", "echo 1 > ~/dep.txt"])

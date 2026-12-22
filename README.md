@@ -16,13 +16,15 @@ The rest of this page is about the Claude Code skill.
 
 ## Install
 
+You need a [license](#license) to install and use fresh-eyes.
+
 You need macOS, Claude Code 2.1.271 or later, Python 3.9 or later, and git.
 
 ```bash
 ./install.sh
 ```
 
-This copies the skill to `~/.claude/skills/fresh-eyes` and the reviewer to `~/.claude/agents`. Start a new Claude Code session afterwards.
+This copies the skill to `~/.claude/skills/fresh-eyes` and the reviewer to `~/.claude/agents`. Start a new Claude Code session afterwards, also after an update.
 
 ## Use
 
@@ -47,7 +49,8 @@ It runs only when you type it.
 2. **Brief.** The reviewer gets your exact words, the change, and the commands to install and test. The script checks the quotes against the session transcript, and a hook refuses any extra text.
 3. **Review.** The reviewer tests each requirement and writes a small script for each problem it finds.
 4. **Verify.** The main session runs each script again in clean copies: twice, or 20 times for intermittent problems. It also runs it on the version before the change, to label older problems.
-5. **Report.** Findings that did not reproduce are dropped and counted. The copies are deleted.
+5. **Check the tests.** The reviewer breaks the work on purpose in its copy. The script repeats each breakage in a clean copy, and the report lists the ones your tests do not notice. `--quick` skips this.
+6. **Report.** Findings that did not reproduce are dropped and counted. The copies are deleted.
 
 ## What protects your files
 
@@ -85,4 +88,6 @@ rm -r ~/.claude/skills/fresh-eyes ~/.claude/agents/fresh-eyes-reviewer.md ~/.cac
 
 ## License
 
-MIT
+Copyright (c) 2026 Nikita. All rights reserved.
+
+fresh-eyes is not free software. You may read the code here, but any use, personal or commercial, needs a paid license or written permission, and so does copying, modifying or redistributing it. This includes the prompts for other AIs. See [LICENSE](LICENSE), and [open an issue](https://github.com/niiutaa/fresh_eye/issues) to get a license.

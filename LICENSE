@@ -1,21 +1,67 @@
-MIT License
+fresh-eyes License: all rights reserved, paid license or permission required
 
-Copyright (c) 2026 fresh-eyes contributors
+Copyright (c) 2026 Nikita (github.com/niiutaa). All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This software, including its source code, skill instructions, prompts,
+documentation and tests (together, the "Software"), is owned by Nikita (the "Author") and is
+protected by copyright law. The Software is licensed, not sold. Making the
+source code publicly viewable does not place it in the public domain and does
+not grant any rights except those stated below.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. No free use
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+   You may read the source code on GitHub. Any other use of the Software,
+   personal or commercial, including downloading, installing or running it,
+   requires a paid license or the Author's prior written permission.
+
+2. Licenses
+
+   A license is valid only if the Author has granted it in writing. Its price,
+   period, number of users and other terms are those stated in it.
+
+3. Restrictions
+
+   Unless your license or the Author's prior written permission says otherwise,
+   you may not:
+   a. copy, modify, adapt, translate or create derivative works of the
+      Software or any part of it;
+   b. distribute, publish, sublicense, sell, rent, lend or otherwise make the
+      Software or any part of it available to others, including as part of
+      another product, plugin, skill or service;
+   c. remove or change any copyright notice or these license terms.
+
+4. Your content
+
+   Your projects, your requests, and the reports, fixes and tests that the
+   Software helps you make are yours. This license does not restrict them.
+
+5. Hosting platforms
+
+   Nothing here limits the rights that users of GitHub have under GitHub's
+   Terms of Service, such as viewing and forking a public repository on GitHub.
+   The Author permits the operators of platforms where the Author lists the
+   Software to copy, scan, store and distribute it, unmodified, for that
+   purpose.
+
+6. No warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT, except as a written
+   license may expressly state. The Software does not guarantee to find every
+   problem, or to prevent every change to or exposure of your files.
+
+7. Limitation of liability
+
+   TO THE EXTENT PERMITTED BY LAW, IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+   ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT
+   OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS
+   USE.
+
+8. Termination
+
+   This license ends automatically if you break any of its terms. You must then
+   stop using the Software and delete all copies.
+
+To buy a license or ask for permission, open an issue at
+https://github.com/niiutaa/fresh_eye/issues
