@@ -1,6 +1,18 @@
 # fresh-eyes
 
-A Claude Code skill that sends finished work to a separate agent that has not seen how it was made. That agent tries to break it, and you see only the problems that were reproduced.
+Get finished work reviewed by an AI that has not seen how it was made. It tries to break the work, and a second check drops what cannot be reproduced.
+
+There are two versions:
+
+| | Claude Code skill | Any other AI |
+| :- | :- | :- |
+| Use it with | Claude Code on macOS | any AI chat or coding agent |
+| How | type `/fresh-eyes` | paste [two prompts](any-ai/fresh-eyes-prompt.md) into new chats |
+| Isolated copy and sandbox | automatic | you make the copy; there is no sandbox |
+| Reproductions run again | always | only if the AI can run code |
+| Tested | yes, see [test results](docs/test-results.md) | not yet |
+
+The rest of this page is about the Claude Code skill.
 
 ## Install
 
