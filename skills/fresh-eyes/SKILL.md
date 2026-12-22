@@ -1,15 +1,15 @@
 ---
 name: fresh-eyes
 description: Sends finished work to an independent reviewer that has not seen how it was made, and reports only the problems that were reproduced. Reviews uncommitted changes, a branch, commit, PR, file or folder.
-argument-hint: "[file, folder, commit, branch or PR] [--quick | --deep] [--fix]"
+argument-hint: "[file, folder, commit, branch or PR] [--quick | --deep] [--fix] [--with codex | claude] [--export]"
 disable-model-invocation: true
-allowed-tools: Bash(python3 -I -B "${CLAUDE_SKILL_DIR}/scripts/fresh_eyes.py" *)
+allowed-tools: Bash(python3 -I -B "${CLAUDE_SKILL_DIR}/scripts/fresh_eyes.py" *) Bash(python -I -B "${CLAUDE_SKILL_DIR}/scripts/fresh_eyes.py" *)
 hooks:
   PreToolUse:
     - matcher: "Agent"
       hooks:
         - type: command
-          command: 'python3 -I -B "$HOME/.claude/skills/fresh-eyes/scripts/guard.py" brief || exit 2'
+          command: 'for p in python3 python; do "$p" -c "" 2>/dev/null && { "$p" -I -B "$HOME/.claude/skills/fresh-eyes/scripts/guard.py" brief || exit 2; exit 0; }; done; echo "Python 3 not found" >&2; exit 2'
 ---
 
 # Fresh eyes
@@ -20,6 +20,8 @@ Arguments: `$ARGUMENTS`
 
 - `--quick` means mode `quick`, `--deep` means mode `deep`, otherwise the mode is `normal`.
 - `--fix` means that you offer fixes after the report.
+- `--with codex` or `--with claude` means that the reviewer is a separate process of that tool: see "Another AI as the reviewer".
+- `--export` means that the user takes the review to another AI chat: see "A chat as the reviewer".
 - Anything else is the target. If two targets are given, ask which one is meant.
 
 Every helper call below starts with this, written as `FE`:
@@ -28,7 +30,9 @@ Every helper call below starts with this, written as `FE`:
 python3 -I -B "${CLAUDE_SKILL_DIR}/scripts/fresh_eyes.py"
 ```
 
-Every reply has a `status`. `nothing_to_review`: say so and stop. `could_not_review`: clean up, then give that verdict with the reason. `error`: fix what it names or tell the user.
+Use `python` instead of `python3` if the system has no `python3`, as on Windows.
+
+Every reply has a `status`. `nothing_to_review`: say so and stop. `could_not_review` or `no_reviewer`: clean up, then give that verdict with the reason. `error`: fix what it names or tell the user.
 
 From the moment `prepare` succeeds, always finish with `clean`, also when a later step fails.
 
@@ -41,6 +45,8 @@ FE prepare --mode <mode> [target]
 ```
 
 This makes the isolated copies, checks that they match the target, leaves out secrets, and tests the sandbox. Keep the `run` id.
+
+If the status is `no_sandbox`, tell the user what the message says and ask whether to go on without protection: the reviewer's commands could then change any of their files and use the network. Only if they agree, run it again with `--no-sandbox`, and say so in the report. Otherwise the verdict is "Could not review".
 
 ## 2. Write the brief
 
@@ -63,6 +69,14 @@ Then run `FE setup --run <id>` with a 10 minute timeout. It installs the project
 For each prompt, call the Agent tool once with `subagent_type: fresh-eyes-reviewer`, `description: Independent review` and exactly that prompt. Start all of them in one message. Add nothing: a hook refuses any other text. Never use a fork.
 
 Reviewers usually run in the background. If so, tell the user in one line that the review is running and that the report will follow, and end your turn. Do not poll. Continue with step 4 when every reviewer has finished. If a reviewer fails, continue with what it saved and say what was not covered.
+
+### Another AI as the reviewer
+
+With `--with`, do not use the Agent tool. Run `FE review --run <id> --with <codex or claude>` in the background with a timeout of 35 minutes; add `--model <name>` if the user named a model. The script gives the new process only its instructions and the brief. It uses the user's plan for that tool. Go on with step 4 when it ends. If its status is `no_report`, say what the reviewer answered.
+
+### A chat as the reviewer
+
+With `--export`, run `FE export --run <id>` instead. Give the user the path of the file and ask them to paste it into a new chat of any AI, with memory turned off, and to send you the answer. Remind them that the file holds the project's code. If `files_under_review_not_shown` lists files, say so. End your turn and keep the copies. When the answer arrives, send it unchanged to `FE import --run <id>` on stdin and go on with step 4.
 
 ## 4. Verify every finding
 
@@ -115,7 +129,7 @@ Pre-existing findings are listed, but they do not count towards the verdict. If 
 
 **Not tested**: what and why. Include secrets that were left out, notes from `prepare`, and anything that ran out of time.
 
-**Isolation**: whether the copies were deleted and the user's files are unchanged, from the output of `clean`. If files changed during the review, list them: the user may have edited them.
+**Isolation**: whether the copies were deleted and the user's files are unchanged, from the output of `clean`. Name the sandbox, and what contained the reviewer if it was another tool. If either is "none" or "NOTHING", say plainly that the user's files were not protected. If files changed during the review, list them: the user may have edited them.
 
 **Brief**: the whole brief as printed by `brief`, in a collapsed or fenced block, and whether the exact words were checked. Add in one line that Claude Code may by itself also have shown the reviewer messages the user typed in this session (in auto mode), and the branch name and recent commit titles (in a git repository).
 

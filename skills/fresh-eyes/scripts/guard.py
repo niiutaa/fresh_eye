@@ -42,10 +42,10 @@ def bind(agent, path):
         return None
     fe.BINDINGS.mkdir(parents=True, exist_ok=True)
     for b in fe.BINDINGS.glob("*.json"):
-        if json.loads(b.read_text())["unit"] == str(unit):
+        if json.loads(b.read_text(encoding="utf-8"))["unit"] == str(unit):
             answer("deny", "Another reviewer already owns this copy.")
     data = {"unit": str(unit), "run": unit.parent.name, "deadline": time.time() + fe.REVIEW_LIMIT}
-    (fe.BINDINGS / (agent + ".json")).write_text(json.dumps(data))
+    (fe.BINDINGS / (agent + ".json")).write_text(json.dumps(data), encoding="utf-8")
     return data
 
 
@@ -55,7 +55,7 @@ def reviewer(event):
         answer("allow", "final answer")
     agent = re.sub(r"[^\w-]", "_", event.get("agent_id") or event["session_id"])
     record = fe.BINDINGS / (agent + ".json")
-    bound = json.loads(record.read_text()) if record.is_file() else None
+    bound = json.loads(record.read_text(encoding="utf-8")) if record.is_file() else None
     if not bound:
         bound = bind(agent, args.get("file_path", "")) if tool == "Read" else None
         if not bound:
@@ -66,7 +66,7 @@ def reviewer(event):
     if tool == "Bash":
         if args.get("run_in_background"):
             answer("deny", "Background commands are not allowed. Start a server and test it in the same command.")
-        command = " ".join(["python3", "-I", shlex.quote(SCRIPT), "exec", "--unit", shlex.quote(str(unit)),
+        command = " ".join([shlex.quote(Path(sys.executable).as_posix()), "-I", "-B", shlex.quote(Path(SCRIPT).as_posix()), "exec", "--unit", shlex.quote(unit.as_posix()),
                             "--deadline", "%.0f" % bound["deadline"], "--", shlex.quote(args["command"])])
         answer("allow", "runs in the sandbox", {
             "command": command, "description": args.get("description") or "Run a sandboxed review command",
@@ -78,7 +78,7 @@ def reviewer(event):
     if tool in ("Grep", "Glob"):
         args = dict(args, path=args.get("path") or str(unit / "project"))
         pattern = args.get("pattern", "") if tool == "Glob" else args.get("glob") or ""
-        if inside(args["path"], unit) and ".." not in pattern and not pattern.startswith(("/", "~")):
+        if inside(args["path"], unit) and ".." not in pattern and not pattern.startswith(("/", "~")) and not os.path.isabs(pattern):
             answer("allow", "inside the copy", args)
         answer("deny", "Only files in %s are available." % unit)
     answer("deny", "Reviewers cannot use %s." % tool)
@@ -89,7 +89,7 @@ def brief(event):
     if args.get("subagent_type") != "fresh-eyes-reviewer":
         sys.exit(0)
     prompt = args.get("prompt", "").strip()
-    m = re.search(r"/runs/([0-9a-f]{12})/review-\d/BRIEF\.md", prompt)
+    m = re.search(r"/runs/([0-9a-f]{12})/review-\d/BRIEF\.md", prompt.replace("\\", "/"))
     state = {}
     if m and (fe.RUNS / m.group(1) / "state.json").is_file():
         state = fe.load(m.group(1))[1]

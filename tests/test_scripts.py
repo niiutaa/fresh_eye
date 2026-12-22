@@ -1,4 +1,4 @@
-"""Tests for the helper scripts. They need macOS, but not Claude. Run: python3 -m unittest discover tests"""
+"""Tests for the helper scripts. They need macOS or Linux with a sandbox, but no AI. Run: tests/run.sh"""
 import json
 import os
 import subprocess
@@ -165,11 +165,11 @@ class Isolation(Case):
     def test_sandbox(self):
         self.assertIn("exit 0", self.boxed("echo hi > x.txt && git status --short && python3 -c 'import calc'"))
         target = self.project / "calc.py"
-        self.assertIn("not permitted", self.boxed("echo bad > '%s'" % target))
-        self.assertIn("not permitted", self.boxed("cat '%s'" % target))
-        self.assertIn("not permitted", self.boxed("ln -s '%s' l; cat l" % target))
-        self.assertIn("not permitted", self.boxed("cat ../../state.json"))
-        self.assertIn("not permitted", self.boxed("ls '%s'" % Path.home()))
+        self.assertNotIn("exit 0", self.boxed("echo bad > '%s'" % target))
+        self.assertNotIn("exit 0", self.boxed("cat '%s'" % target))
+        self.assertNotIn("exit 0", self.boxed("ln -s '%s' l; cat l" % target))
+        self.assertNotIn("exit 0", self.boxed("cat ../../state.json"))
+        self.assertNotIn("exit 0", self.boxed("ls '%s'/.git* '%s'/.[a-z]*rc" % (Path.home(), Path.home())))
         self.assertNotIn("exit 0", self.boxed("curl -sS -m 5 https://example.com"))
         self.assertNotIn("exit 0", self.boxed("curl -sS -m 5 http://1.1.1.1"))
         self.assertNotIn("exit 0", self.boxed("kill -0 %d" % os.getpid()))
@@ -183,6 +183,7 @@ class Isolation(Case):
                         "security list-keychains | grep login"):
             self.assertNotIn("exit 0", self.boxed(command, limit=8), command)
 
+    @unittest.skipIf(os.environ.get("FRESH_EYES_SANDBOX") == "codex", "Codex's sandbox has no localhost")
     def test_localhost_works(self):
         text = self.boxed("python3 -m http.server 18765 --bind 127.0.0.1 >/dev/null 2>&1 & sleep 1; curl -sS http://localhost:18765/calc.py")
         self.assertIn("return a - b", text)
@@ -191,8 +192,9 @@ class Isolation(Case):
         start = time.time()
         self.assertIn("stopped", self.boxed("sleep 60", limit=2))
         self.assertLess(time.time() - start, 10)
-        self.boxed("python3 -c \"import os,time\nif os.fork()==0:\n os.setsid(); time.sleep(4321)\"")
-        self.assertNotIn("sleep(4321)", sh("ps -Aww -o command | grep -v grep", self.dir))
+        mark = 1_000_000 + os.getpid()         # tells this run from others at the same time
+        self.boxed("python3 -c \"import os,time\nif os.fork()==0:\n os.setsid(); time.sleep(%d)\"" % mark)
+        self.assertNotIn("sleep(%d)" % mark, sh("ps -Aww -o command | grep -v grep", self.dir))
 
     def test_guard(self):
         brief = str(self.unit / "BRIEF.md")
@@ -202,7 +204,7 @@ class Isolation(Case):
         self.assertEqual(self.guard("Read", {"file_path": brief})["permissionDecision"], yes)
         self.assertEqual(self.guard("Read", {"file_path": brief}, agent="a2")["permissionDecision"], no)
         r = self.guard("Bash", {"command": "echo 'a b'; pwd"})
-        self.assertIn("a b", sh(r["updatedInput"]["command"].replace("python3", "FRESH_EYES_ROOT='%s' python3" % self.env["FRESH_EYES_ROOT"], 1), self.dir))
+        self.assertIn("a b", sh("export FRESH_EYES_ROOT='%s'; " % self.env["FRESH_EYES_ROOT"] + r["updatedInput"]["command"], self.dir))
         self.assertEqual(self.guard("Write", {"file_path": str(self.project / "calc.py")})["permissionDecision"], no)
         self.assertEqual(self.guard("Write", {"file_path": str(self.unit / "findings/F1/x")})["permissionDecision"], yes)
         self.assertEqual(self.guard("Read", {"file_path": str(self.unit / "../state.json")})["permissionDecision"], no)

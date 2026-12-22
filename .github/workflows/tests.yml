@@ -1,0 +1,32 @@
+name: tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+        python: ["3.9", "3.13"]
+        exclude:
+          - {os: macos-latest, python: "3.9"}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install bubblewrap
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: All tests
+        if: runner.os != 'Windows'
+        run: tests/run.sh
+      - name: Portable tests (no sandbox on this machine)
+        if: runner.os == 'Windows'
+        working-directory: tests
+        run: python -B -m unittest -v test_portable

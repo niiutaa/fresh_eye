@@ -1,0 +1,6 @@
+interface:
+  display_name: "Fresh Eyes"
+  short_description: "An independent AI tries to break your finished work"
+  default_prompt: "Use $fresh-eyes to review my uncommitted changes."
+policy:
+  allow_implicit_invocation: false

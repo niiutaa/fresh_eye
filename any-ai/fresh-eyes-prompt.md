@@ -1,13 +1,15 @@
 # fresh-eyes for any AI
 
-Use this with any AI chat or coding agent. It has two prompts: one to review the work, and one to check the findings.
+Use this with an AI that cannot use the skill. If you have the skill in any tool, `--export` is better: it fills in the prompt for you and checks the answer on your computer.
+
+This page has two prompts: one to review the work, and one to check the findings.
 
 1. Open a **new** chat. Do not use the one where the work was made: its history would influence the review. Turn off memory if the chat has it. A different model from the one that did the work is a good choice.
 2. Remove passwords, keys and personal data from what you share.
 3. Paste prompt 1 with your request and the work. Do not add your doubts, a summary, or claims that it works.
 4. Open another new chat and paste prompt 2 with the findings.
 
-With a coding agent, start it in a **copy** of your project without `.env` files. Nothing here stops an agent from changing files or using the network. Only the Claude Code version has a sandbox.
+With a coding agent, start it in a **copy** of your project without `.env` files. Nothing here stops an agent from changing files or using the network. Only the skill has a sandbox.
 
 ## Prompt 1: review
 

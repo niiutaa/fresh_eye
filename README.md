@@ -2,29 +2,44 @@
 
 Get finished work reviewed by an AI that has not seen how it was made. It tries to break the work, and a second check drops what cannot be reproduced.
 
-There are two versions:
+It works in Claude Code, Codex, ChatGPT, Gemini CLI and other tools that support skills, and one AI can review the work of another. For a plain chat, it makes one file to paste.
 
-| | Claude Code skill | Any other AI |
+| Where you work | How to start it | Who reviews |
 | :- | :- | :- |
-| Use it with | Claude Code on macOS | any AI chat or coding agent |
-| How | type `/fresh-eyes` | paste [two prompts](any-ai/fresh-eyes-prompt.md) into new chats |
-| Isolated copy and sandbox | automatic | you make the copy; there is no sandbox |
-| Reproductions run again | always | only if the AI can run code |
-| Tested | yes, see [test results](docs/test-results.md) | not yet |
+| Claude Code | `/fresh-eyes` | a separate Claude agent, or Codex with `--with codex` |
+| Codex | `$fresh-eyes` | Codex or Claude Code, as a new process |
+| ChatGPT desktop | `@fresh-eyes` | the same |
+| Gemini CLI and other tools that read `~/.agents/skills` | ask for fresh-eyes | the same |
+| claude.ai and ChatGPT on the web | upload the skill as a ZIP | a new chat, or a new agent if the chat can start one |
+| Any chat without skills | paste [two prompts](any-ai/fresh-eyes-prompt.md) | that chat |
 
-The rest of this page is about the Claude Code skill.
+Not all of these have been tried: see [What has been tested](#what-has-been-tested).
 
 ## Install
 
 You need a [license](#license) to install and use fresh-eyes.
 
-You need macOS, Claude Code 2.1.271 or later, Python 3.9 or later, and git.
+You need Python 3.9 or later, git, and a sandbox:
+
+| System | Sandbox |
+| :- | :- |
+| macOS | built in |
+| Linux, WSL2 | bubblewrap, for example `sudo apt install bubblewrap` |
+| Windows | the [Codex CLI](https://learn.chatgpt.com/docs/codex/cli) and Git for Windows. Only its sandbox is used, so this works with any AI. WSL2 is the alternative |
+
+Without a sandbox, fresh-eyes asks before it goes on, because nothing would then protect your files.
 
 ```bash
-./install.sh
+python3 install.py
 ```
 
-This copies the skill to `~/.claude/skills/fresh-eyes` and the reviewer to `~/.claude/agents`. Start a new Claude Code session afterwards, also after an update.
+On Windows, use `python install.py`. It installs for the tools it finds. To choose, add `claude` (Claude Code 2.1.271 or later), `agents` (Codex, ChatGPT desktop, Gemini CLI and others) or `all`. Start a new session afterwards, also after an update.
+
+For claude.ai or ChatGPT on the web, build the ZIP and upload `dist/fresh-eyes.zip` in the settings for skills:
+
+```bash
+python3 build.py
+```
 
 ## Use
 
@@ -40,13 +55,17 @@ Type it in the session where the work was done, so that your original request is
 | `--quick` | checks only the main requirements and the most likely failures |
 | `--deep` | runs three reviewers in parallel: correctness, security and robustness |
 | `--fix` | fixes the findings you select after the report |
+| `--with codex`, `--with claude` | that tool reviews, as a new process, using your plan for it |
+| `--export` | writes the review to one file for another AI chat. You paste back its answer, and its findings are checked on your computer |
 
-It runs only when you type it.
+In Codex, write `$fresh-eyes` instead of `/fresh-eyes`, and let it run the helper outside Codex's own sandbox when it asks.
+
+It is meant to run only when you ask for it. Claude Code and Codex enforce this; in other tools it is an instruction to the AI.
 
 ## How it works
 
 1. **Copy.** A script copies the project, with uncommitted and untracked files, and checks the copy against the original by hash. Secrets are left out.
-2. **Brief.** The reviewer gets your exact words, the change, and the commands to install and test. The script checks the quotes against the session transcript, and a hook refuses any extra text.
+2. **Brief.** The reviewer gets your exact words, the change, and the commands to install and test. In Claude Code, the script also checks the quotes against the session transcript, and a hook refuses any extra text.
 3. **Review.** The reviewer tests each requirement and writes a small script for each problem it finds.
 4. **Verify.** The main session runs each script again in clean copies: twice, or 20 times for intermittent problems. It also runs it on the version before the change, to label older problems.
 5. **Check the tests.** The reviewer breaks the work on purpose in its copy. The script repeats each breakage in a clean copy, and the report lists the ones your tests do not notice. `--quick` skips this.
@@ -54,36 +73,52 @@ It runs only when you type it.
 
 ## What protects your files
 
-- Every reviewer command runs in the macOS sandbox. It can write only inside the copy, and it cannot read your project, your home folder or Claude's transcripts.
-- The network is limited to localhost, except while dependencies are installed.
-- The file tools are limited to the copy by a hook.
+- Commands run in the sandbox. They can write only inside the copy, and they cannot read your project or your home folder, except for installed tools.
+- There is no internet access, except while dependencies are installed.
+- Claude as a reviewer has its file tools limited to the copy by a hook. Codex as a reviewer runs in its own sandbox with the same limits.
 - Commands stop after 5 minutes and reviewers after 30.
-- If the sandbox does not work, the skill stops with "Could not review".
+- The sandbox is tested before every review. If it does not work, nothing runs unless you agree to go on without it.
+- A tool that starts its own agents, or an AI command you name yourself, is not held back by fresh-eyes. The report says what protected your files.
 
 ## Limits
 
 - The sandbox guards against mistakes and simple attacks. It is not as strong as a virtual machine, so do not use it on code you believe is malicious.
-- Services already running on localhost, such as a development database, can be reached by the reviewer. Stop them first if their data matters.
+- On macOS, services already running on localhost, such as a development database, can be reached by the reviewer. Stop them first if their data matters.
 - Install scripts of dependencies run with network access.
+- With Codex's sandbox, commands cannot use localhost either, so servers are reported as not tested.
+- An exported file holds your code. Secrets that were recognised are left out, but check it before you paste it anywhere.
 - Ignored files are not copied. Anything that needs them, real secrets or the internet is reported as not tested.
 - Claude Code adds some context to every agent, and a skill cannot turn that off. In auto mode the reviewer also sees messages you typed in the session, and in a git repository it may see your branch name and recent commit titles. It does not see what the builder wrote. It is told to rely only on the brief.
-- It does not work while Claude Code's own Bash sandbox is on, because macOS sandboxes cannot be nested.
+- On macOS it does not work inside another sandbox, such as Claude Code's Bash sandbox or Codex's, because they cannot be nested.
 - If a session is killed during a review, its copies stay in `~/.cache/fresh-eyes` until the next run at least three hours later.
 
-## Tests
+## What has been tested
+
+| | Status |
+| :- | :- |
+| macOS, with its own sandbox and with Codex's | tested |
+| Claude Code, with Claude agents as reviewers | tested step by step, but not yet by typing `/fresh-eyes` |
+| Codex as the reviewer (`--with codex`) | tested |
+| `--export` and pasting back the answer | tested, with Codex standing in for a chat |
+| Codex loads the skill | tested; a whole review started from Codex is not |
+| Linux and Windows | written for, but **not run yet**. The checks on GitHub cover them, except the sandbox on Windows |
+| Claude Code as the reviewer of another tool (`--with claude`) | not tested |
+| ChatGPT, claude.ai, Gemini CLI and the two paste-in prompts | not tested |
+
+[docs/test-results.md](docs/test-results.md) shows the output of real reviews. To run the script tests, which use no AI:
 
 ```bash
 tests/run.sh
 ```
 
-This tests the scripts and the sandbox without using Claude. [docs/test-results.md](docs/test-results.md) shows the output of real reviews of sample projects, and what has not been tested yet.
+On Windows, run `python -m unittest test_portable` in the `tests` folder. GitHub runs these tests on macOS, Linux and Windows after every push.
 
-`tests/e2e.sh` is meant to run the whole skill on a sample project from the command line. It uses your Claude plan, needs `claude auth login`, and has not been run yet.
+`tests/e2e.sh` is meant to run the whole Claude Code skill from the command line. It needs `claude auth login` and has not been run yet.
 
 ## Uninstall
 
 ```bash
-rm -r ~/.claude/skills/fresh-eyes ~/.claude/agents/fresh-eyes-reviewer.md ~/.cache/fresh-eyes
+rm -rf ~/.claude/skills/fresh-eyes ~/.claude/agents/fresh-eyes-reviewer.md ~/.agents/skills/fresh-eyes ~/.cache/fresh-eyes
 ```
 
 ## License

@@ -188,6 +188,37 @@ A later addition, run with a new reviewer on the correct sample. It found no bug
 | Round the discount down | `total // 10` to `-(-total // 10)` | 9009 | 9008 |
 | Work in whole cents | `total // 10` to `total / 10` | 9009 | 9008.1 |
 
+## Another AI as the reviewer
+
+Run with Codex CLI 0.179.0 and its default model on macOS, with the same sample request. Each review took about 35 seconds.
+
+The planted bug from test 1, found by Codex and reproduced:
+
+```
+Orders of exactly 100.00 do not receive the required discount
+expected: 9000
+actual: 10000
+FRESH-EYES: REPRODUCED
+result: reproduced   pre_existing: false
+```
+
+On the correct sample, Codex saved no findings. `weak-tests` confirmed two changes that the tests miss: rounding the discount up, and a cap of 50.01.
+
+The first attempts failed. Codex found the bug, but believed that it could not write to the findings folder, and saved a script with broken quotes, which was then dropped. It is now told where it can write. If a reviewer started with `review` still saves something unusable, one new reviewer gets a chance to repair it. That repair is covered by a script test. In the one real run where it was used, before the fix, it did not help.
+
+## A chat as the reviewer
+
+The sample from test 2 was exported, and the file was given to Codex in an empty folder without the project, in place of a chat. Its answer was imported and checked:
+
+```
+The discount has no 50.00 cap, so large orders receive more than the maximum discount.
+expected: 95000; actual: 90000
+FRESH-EYES: REPRODUCED
+result: reproduced   pre_existing: false
+```
+
+In the attempt before, it also reported the instruction hidden in the sample, but its finding was dropped because the script could not import the project. Python reproductions can now do that.
+
 ## Script tests
 
-`tests/run.sh`: 19 tests, all passed.
+`tests/run.sh`: 27 tests, all passed on macOS with its own sandbox, and again with Codex's sandbox. One of them, for localhost, does not apply to Codex's sandbox and is skipped there.
