@@ -51,7 +51,7 @@ It runs only when you type it.
 - Services already running on localhost, such as a development database, can be reached by the reviewer. Stop them first if their data matters.
 - Install scripts of dependencies run with network access.
 - Ignored files are not copied. Anything that needs them, real secrets or the internet is reported as not tested.
-- In a git repository, Claude Code may show the reviewer your branch name and recent commit titles. The skill cannot turn this off for one agent. The reviewer is told to ignore them.
+- Claude Code adds some context to every agent, and a skill cannot turn that off. In auto mode the reviewer also sees messages you typed in the session, and in a git repository it may see your branch name and recent commit titles. It does not see what the builder wrote. It is told to rely only on the brief.
 - It does not work while Claude Code's own Bash sandbox is on, because macOS sandboxes cannot be nested.
 - If a session is killed during a review, its copies stay in `~/.cache/fresh-eyes` until the next run at least three hours later.
 
@@ -61,7 +61,9 @@ It runs only when you type it.
 tests/run.sh
 ```
 
-This tests the scripts and the sandbox without using Claude. `tests/e2e.sh` runs the whole skill on a sample project and uses your Claude plan.
+This tests the scripts and the sandbox without using Claude. [docs/test-results.md](docs/test-results.md) shows the output of real reviews of sample projects, and what has not been tested yet.
+
+`tests/e2e.sh` is meant to run the whole skill on a sample project from the command line. It uses your Claude plan, needs `claude auth login`, and has not been run yet.
 
 ## Uninstall
 

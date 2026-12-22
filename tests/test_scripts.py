@@ -209,6 +209,7 @@ class Isolation(Case):
         self.assertEqual(self.guard("Grep", {"pattern": "x"})["updatedInput"]["path"], str(self.unit / "project"))
         self.assertEqual(self.guard("Glob", {"pattern": "../../../**"})["permissionDecision"], no)
         self.assertEqual(self.guard("WebFetch", {"url": "x"})["permissionDecision"], no)
+        self.assertEqual(self.guard("SubagentHandback", {"message": "done"})["permissionDecision"], yes)
         record = self.dir / "cache/bindings/a1.json"
         data = json.loads(record.read_text())
         record.write_text(json.dumps(dict(data, deadline=time.time() - 1)))
@@ -243,6 +244,10 @@ class Verify(Case):
         self.write("other.py", "1\n")
         self.briefed()
         self.assertTrue(self.finding(REPRO)["pre_existing"])
+        needs_new_code = "test -f other.py || exit 2\n" + REPRO
+        r = self.finding(needs_new_code, "F2")
+        self.assertEqual((r["pre_existing"], r["file_unchanged_by_this_change"]), (False, True))
+        self.assertFalse(self.finding(needs_new_code, "F3", file="other.py")["file_unchanged_by_this_change"])
 
     def test_dropped(self):
         self.write("other.py", "1\n")

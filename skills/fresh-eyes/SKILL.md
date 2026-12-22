@@ -78,7 +78,7 @@ A result of `dropped` is final. For a result of `reproduced`, read the script an
 - if `reproduces_without_the_project` is true, the finding is really about something missing. Otherwise the script does not test the project
 - if `project_files_changed` lists files, those changes do not cause the problem
 
-Drop the rest. Do not repair a broken reproduction, and do not drop a finding because you disagree with its importance: correct the severity instead. Label it "pre-existing" if `pre_existing` is true.
+Drop the rest. Do not repair a broken reproduction, and do not drop a finding because you disagree with its importance: correct the severity instead. Label it "pre-existing" if `pre_existing` is true. Also do so if the reproduction does not apply to the old version, `file_unchanged_by_this_change` is true, and reading that file confirms that the cause is there: then the change only exposed an older problem.
 
 You may read project files to judge a finding, but run reproductions only through `verify`, never in the user's project.
 
@@ -113,7 +113,7 @@ Pre-existing findings are listed, but they do not count towards the verdict. If 
 
 **Isolation**: whether the copies were deleted and the user's files are unchanged, from the output of `clean`. If files changed during the review, list them: the user may have edited them.
 
-**Brief**: the whole brief as printed by `brief`, in a collapsed or fenced block, and whether the exact words were checked. In a git repository, Claude Code may also have shown the reviewer the branch name and recent commit titles by itself. Say so in one line.
+**Brief**: the whole brief as printed by `brief`, in a collapsed or fenced block, and whether the exact words were checked. Add in one line that Claude Code may by itself also have shown the reviewer messages the user typed in this session (in auto mode), and the branch name and recent commit titles (in a git repository).
 
 ## 6. Fix (only with `--fix`)
 

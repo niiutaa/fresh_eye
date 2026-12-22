@@ -907,6 +907,10 @@ def cmd_verify(a):
                         "works" if set(ok) == {"not_reproduced"} else "the reproduction does not apply to the old version")
                     result["pre_existing"] = "reproduced" in ok if rate else set(ok) == {"reproduced"}
                     result["before_output"] = old[-1]["output"][-1000:]
+                # The reproduction may need new code even though the cause is old.
+                named = os.path.normpath(str(info["file"]))
+                pair = [tree_manifest(d / "pristine" / v).get(named) for v in ("before", "after")]
+                result["file_unchanged_by_this_change"] = pair[0] is not None and pair[0] == pair[1]
         shown = [r for r in runs if r["outcome"] == "reproduced"][:1] or runs[:1]
         result.update(first_two_runs=kinds[:2], sample_run=shown[0], script=safe_read(source / "repro.sh"))
     state["results"][a.finding] = {k: result.get(k) for k in ("result", "reason", "pre_existing", "failure_rate")}

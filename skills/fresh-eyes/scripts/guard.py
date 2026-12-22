@@ -51,6 +51,8 @@ def bind(agent, path):
 
 def reviewer(event):
     tool, args = event["tool_name"], event["tool_input"]
+    if tool == "SubagentHandback":      # auto mode delivers the final answer through this tool
+        answer("allow", "final answer")
     agent = re.sub(r"[^\w-]", "_", event.get("agent_id") or event["session_id"])
     record = fe.BINDINGS / (agent + ".json")
     bound = json.loads(record.read_text()) if record.is_file() else None
