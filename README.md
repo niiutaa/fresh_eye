@@ -1,5 +1,7 @@
 # fresh-eyes
 
+[![tests](https://github.com/niiutaa/fresh_eye/actions/workflows/tests.yml/badge.svg)](https://github.com/niiutaa/fresh_eye/actions/workflows/tests.yml)
+
 Get finished work reviewed by an AI that has not seen how it was made. It tries to break the work, and a second check drops what cannot be reproduced.
 
 It works in Claude Code, Codex, ChatGPT, Gemini CLI and other tools that support skills, and one AI can review the work of another. For a plain chat, it makes one file to paste.
@@ -101,7 +103,8 @@ It is meant to run only when you ask for it. Claude Code and Codex enforce this;
 | Codex as the reviewer (`--with codex`) | tested |
 | `--export` and pasting back the answer | tested, with Codex standing in for a chat |
 | Codex loads the skill | tested; a whole review started from Codex is not |
-| Linux and Windows | written for, but **not run yet**. The checks on GitHub cover them, except the sandbox on Windows |
+| Linux | script tests on GitHub, with bubblewrap. No real review yet |
+| Windows | script tests on GitHub, without a sandbox. Codex's sandbox and a real review are not tested |
 | Claude Code as the reviewer of another tool (`--with claude`) | not tested |
 | ChatGPT, claude.ai, Gemini CLI and the two paste-in prompts | not tested |
 
@@ -112,6 +115,14 @@ python3 tests/run.py
 ```
 
 On Windows, use `python tests/run.py`. GitHub runs these tests on macOS, Linux and Windows after every push.
+
+If something does not work, this shows which sandboxes and AI commands work on your computer:
+
+```bash
+python3 ~/.claude/skills/fresh-eyes/scripts/fresh_eyes.py doctor
+```
+
+Without Claude Code, use `~/.agents/skills` instead of `~/.claude/skills`.
 
 `tests/e2e.sh` is meant to run the whole Claude Code skill from the command line. It needs `claude auth login` and has not been run yet.
 

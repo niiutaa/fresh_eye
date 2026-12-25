@@ -204,7 +204,7 @@ result: reproduced   pre_existing: false
 
 On the correct sample, Codex saved no findings. `weak-tests` confirmed two changes that the tests miss: rounding the discount up, and a cap of 50.01.
 
-The first attempts failed. Codex found the bug, but believed that it could not write to the findings folder, and saved a script with broken quotes, which was then dropped. It is now told where it can write. If a reviewer started with `review` still saves something unusable, one new reviewer gets a chance to repair it. That repair is covered by a script test. In the one real run where it was used, before the fix, it did not help.
+The first attempts failed. Codex found the bug, but believed that it could not write to the findings folder, and saved a script with broken quotes, which was then dropped. It is now told where it can write. If a reviewer still saves something unusable, one new reviewer gets a chance to repair it. That repair is covered by a script test. In the one real run where it was used, before the fix, it did not help.
 
 ## A chat as the reviewer
 
@@ -221,4 +221,4 @@ In the attempt before, it also reported the instruction hidden in the sample, bu
 
 ## Script tests
 
-`tests/run.py`: 27 tests, all passed on macOS with its own sandbox, and again with Codex's sandbox. One of them, for localhost, does not apply to Codex's sandbox and is skipped there.
+`tests/run.py`: 31 tests, all passed on macOS with its own sandbox, and again with Codex's sandbox. One of them, for localhost, does not apply to Codex's sandbox and is skipped there.

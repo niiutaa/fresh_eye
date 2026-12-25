@@ -125,7 +125,11 @@ def bubblewrap(unit, cwd, hidden, root, network):
         a += ["--ro-bind", str(p), str(p)]
     for p in [*hidden, root]:
         a += ["--tmpfs", str(p)]
-    return a + ["--bind", str(unit), str(unit), "--chdir", str(cwd), "--"]
+    a += ["--bind", str(unit), str(unit)]
+    # Writing to a private place must fail, not end up in its empty stand-in. This leaves the mounts below it alone.
+    for p in [HOME, *hidden, root]:
+        a += ["--remount-ro", str(p)]
+    return a + ["--chdir", str(cwd), "--"]
 
 
 def toml(value):
