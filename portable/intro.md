@@ -26,7 +26,7 @@ python3 -I -B "<skill>/scripts/fresh_eyes.py"
 
 Use `python` if there is no `python3`. The helper keeps its copies in `~/.cache/fresh-eyes` and starts its own sandbox. If your tool runs commands in a sandbox, as Codex does, ask to run the helper outside it.
 
-Every reply has a `status`. `nothing_to_review`: say so and stop. `could_not_review`: clean up, then give that verdict with the reason. `error`: fix what it names or tell the user.
+Every reply has a `status`. `nothing_to_review`: say so and stop. `could_not_review`: clean up, then give that verdict with the reason. `error`: fix what it names or tell the user. If something about this computer seems wrong, `FE doctor` shows what works.
 
 From the moment `prepare` succeeds, always finish with `clean`, also when a later step fails.
 
@@ -67,6 +67,8 @@ The reviewer must not know this conversation. Use the first way that works here:
 **B. A new agent of your own tool**, if it can start one without this conversation's history. Start one for each `review-N` folder with exactly this text and nothing else:
 
 > Read `<skill>/references/reviewer.md` and carry out the review described in `<BRIEF.md path from setup>`. Run every command as: `FE exec --unit <review-N folder> -- "<command>"`. Do not read or change files outside that folder.
+
+If `FE check` in step 4 asks for a repair, use the same text for that folder, followed by: "Then do only what `REPAIR.md` next to the brief says."
 
 **C. A new chat.** Run `FE export --run <id>`. Give the user the file and ask them to paste it into a new chat of any AI, with memory turned off, and to send you the answer. Remind them that it holds the project's code. If `files_under_review_not_shown` lists files, say so. Then wait. Send the answer unchanged to `FE import --run <id>` on stdin.
 

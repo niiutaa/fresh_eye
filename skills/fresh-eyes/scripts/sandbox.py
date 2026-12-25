@@ -29,6 +29,10 @@ WINDOWS_VARS = ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "PR
 
 def codex_program():
     found = os.environ.get("FRESH_EYES_CODEX") or shutil.which("codex")
+    if found and found.lower().endswith((".cmd", ".bat", ".ps1")):
+        # npm's wrapper goes through cmd.exe, which would mangle the settings. Use the program behind it.
+        real = sorted(Path(found).parent.glob("node_modules/@openai/codex*/**/codex*.exe"))
+        found = str(real[0]) if real else None
     bundled = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
     return found or (bundled if os.access(bundled, os.X_OK) else None)
 
@@ -141,9 +145,41 @@ def codex_settings(unit, hidden, root, network):
             "-c", "permissions.fresh_eyes=" + toml({"filesystem": files, "network": net})]
 
 
+def popen(args, **options):
+    """Start a program so that kill_tree can stop everything it starts."""
+    if not WINDOWS:
+        return subprocess.Popen(args, start_new_session=True, **options)
+    # A job object holds all descendants, also those whose parent has ended. The program starts suspended so that none escape.
+    import ctypes
+    from ctypes import wintypes
+    kernel, ntdll = ctypes.WinDLL("kernel32", use_last_error=True), ctypes.WinDLL("ntdll")
+    kernel.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    kernel.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    kernel.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    ntdll.NtResumeProcess.argtypes = [wintypes.HANDLE]
+    process = subprocess.Popen(args, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP | 0x4, **options)
+    job = kernel.CreateJobObjectW(None, None)
+    held = bool(job) and kernel.AssignProcessToJobObject(job, int(process._handle))
+    ntdll.NtResumeProcess(int(process._handle))
+
+    def end():
+        if held:
+            kernel.TerminateJobObject(job, 1)
+        if job:
+            kernel.CloseHandle(job)
+    process.end_job = end
+    return process
+
+
 def kill_tree(process, tag):
     """Stop a command and everything it started."""
     if WINDOWS:
+        process.end_job()
+        process.end_job = lambda: None
+        if process.poll() is not None:
+            return
         subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return
     try:
@@ -237,8 +273,7 @@ def run(command, unit, cwd, hidden, root, backend, limit, network=False, extra_e
     # The log lives outside the unit so the command cannot replace it with a link.
     with tempfile.TemporaryFile() as log:
         start = time.time()
-        p = subprocess.Popen(args, cwd=str(cwd), env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                             **({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS else {"start_new_session": True}))
+        p = popen(args, cwd=str(cwd), env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
         note = wait(p, tag, log, limit)
         secs = time.time() - start
         size = log.seek(0, 2)

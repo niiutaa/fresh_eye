@@ -3,7 +3,6 @@ import json
 import os
 import shlex
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
@@ -43,7 +42,7 @@ def claude(unit, hidden, root, model):
 def start(kind, command, unit, hidden, root, model, prompt, limit):
     """Run one reviewer to its end. Returns (exit code or None, last part of its output, seconds)."""
     if kind == "command":
-        args = shlex.split(command, posix=not sandbox.WINDOWS)
+        args = [a.strip('"') for a in shlex.split(command, posix=False)] if sandbox.WINDOWS else shlex.split(command)
         args[0] = shutil.which(args[0]) or args[0]
     else:
         args = {"codex": codex, "claude": claude}[kind](unit, hidden, root, model)
@@ -56,8 +55,7 @@ def start(kind, command, unit, hidden, root, model, prompt, limit):
     with tempfile.TemporaryFile() as log, tempfile.TemporaryFile() as given:
         given.write(prompt.encode())
         given.seek(0)
-        p = subprocess.Popen(args, cwd=str(unit / "project"), env=env, stdin=given, stdout=log, stderr=log,
-                             **({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if sandbox.WINDOWS else {"start_new_session": True}))
+        p = sandbox.popen(args, cwd=str(unit / "project"), env=env, stdin=given, stdout=log, stderr=log)
         note = sandbox.wait(p, tag, log, limit)
         log.seek(max(0, log.seek(0, 2) - 3000))
         return None if note else p.returncode, log.read().decode(errors="replace") + note, time.time() - begin

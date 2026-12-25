@@ -7,26 +7,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest, windows-latest]
-        python: ["3.9", "3.13"]
-        exclude:
-          - {os: macos-latest, python: "3.9"}
+        include:
+          - {os: macos-latest, python: "3.13"}
+          - {os: ubuntu-latest, python: "3.13"}
+          - {os: ubuntu-24.04, python: "3.9"}
+          - {os: windows-latest, python: "3.13"}
+          - {os: windows-latest, python: "3.9"}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - name: Install bubblewrap
+      - name: Set up bubblewrap
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q && sudo apt-get install -qy bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-      - name: All tests
-        if: runner.os != 'Windows'
-        run: tests/run.sh
-      - name: Portable tests (no sandbox on this machine)
-        if: runner.os == 'Windows'
-        working-directory: tests
-        run: python -B -m unittest -v test_portable
+      - name: What works here
+        run: python -B skills/fresh-eyes/scripts/fresh_eyes.py doctor || true
+        shell: bash
+      - name: Run the tests
+        run: python -B tests/run.py

@@ -1,4 +1,4 @@
-"""Tests for the helper scripts. They need macOS or Linux with a sandbox, but no AI. Run: tests/run.sh"""
+"""Tests for the helper scripts. They need macOS or Linux with a sandbox, but no AI. Run: python3 tests/run.py"""
 import json
 import os
 import subprocess
@@ -216,6 +216,22 @@ class Isolation(Case):
         data = json.loads(record.read_text())
         record.write_text(json.dumps(dict(data, deadline=time.time() - 1)))
         self.assertIn("30 minute", self.guard("Read", {"file_path": brief})["permissionDecisionReason"])
+
+    def test_one_repair_by_a_new_agent(self):
+        brief = {"file_path": str(self.unit / "BRIEF.md")}
+        self.guard("Read", brief)
+        self.assertEqual(self.fe("check", "--run", self.run_id)["prompts"], [])     # no report: the reviewer did not finish
+        (self.unit / "findings/report.json").write_text("{}")
+        (self.unit / "findings/F1").mkdir()
+        (self.unit / "findings/F1/repro.sh").write_text("echo oops")
+        (self.unit / "findings/F1/finding.json").write_text(json.dumps(FINDING))
+        prompts = self.fe("check", "--run", self.run_id)["prompts"]
+        self.assertEqual(len(prompts), 1)
+        self.assertIn("repro.sh did not end", (self.unit / "REPAIR.md").read_text())
+        task = dict(subagent_type="fresh-eyes-reviewer", description="Independent review", prompt=prompts[0])
+        self.assertEqual(self.guard("Agent", task, mode="brief")["permissionDecision"], "none")
+        self.assertEqual(self.guard("Read", brief, agent="a2")["permissionDecision"], "allow")
+        self.assertEqual(self.fe("check", "--run", self.run_id)["prompts"], [])
 
     def test_only_the_neutral_prompt(self):
         good = dict(subagent_type="fresh-eyes-reviewer", description="Independent review",

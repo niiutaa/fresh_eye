@@ -23,7 +23,8 @@ class Portable(unittest.TestCase):
         self.dir = Path(os.path.realpath(self.tmp.name))
         self.project = self.dir / "my project"
         (self.project / "sub").mkdir(parents=True)
-        self.env = dict(os.environ, FRESH_EYES_ROOT=str(self.dir / "cache"), GIT_CONFIG_GLOBAL=os.devnull)
+        self.env = dict(os.environ, FRESH_EYES_ROOT=str(self.dir / "cache"), GIT_CONFIG_GLOBAL=str(self.dir / "gitconfig"))
+        (self.dir / "gitconfig").touch()
         self.git("init", "-q", "-b", "main")
         self.git("config", "user.name", "t")
         self.git("config", "user.email", "t@localhost")
@@ -122,6 +123,23 @@ class Portable(unittest.TestCase):
             out = self.fe("exec", "--unit", str(self.unit), "--", '%s -c "%s" "%s"' % (self.python(), action, (self.project / "calc.py").as_posix()))
             self.assertNotIn("exit 0", out)
         self.assertIn("a - b", (self.project / "calc.py").read_text())
+
+    def test_line_endings_are_not_changes(self):
+        self.git("config", "core.autocrlf", "true")
+        self.write("test_calc.py", "import calc\r\nassert calc.add(0, 0) == 0\r\n")
+        self.assertEqual(self.fe("prepare", *SAFE)["changed_files"], ["modified calc.py", "added sub/nëw file.txt"])
+
+    def test_nothing_keeps_running(self):
+        self.ready()
+        late = self.unit / "project/late.txt"
+        self.fe("exec", "--unit", str(self.unit), "--", "(sleep 3; echo x > late.txt) & echo started")
+        __import__("time").sleep(4)
+        self.assertFalse(late.exists())
+
+    def test_doctor(self):
+        r = self.fe("doctor")
+        self.assertEqual(r["status"], "no_sandbox" if SAFE else "ok", r)
+        self.assertTrue(r["git"].startswith("git version"))
 
     def test_refuses_without_a_sandbox(self):
         self.env["FRESH_EYES_SANDBOX"] = "missing"

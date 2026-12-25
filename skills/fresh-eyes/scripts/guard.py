@@ -44,7 +44,7 @@ def bind(agent, path):
     for b in fe.BINDINGS.glob("*.json"):
         if json.loads(b.read_text(encoding="utf-8"))["unit"] == str(unit):
             answer("deny", "Another reviewer already owns this copy.")
-    data = {"unit": str(unit), "run": unit.parent.name, "deadline": time.time() + fe.REVIEW_LIMIT}
+    data = {"unit": str(unit), "run": unit.parent.name, "deadline": time.time() + (fe.REPAIR_LIMIT if (unit / "REPAIR.md").exists() else fe.REVIEW_LIMIT)}
     (fe.BINDINGS / (agent + ".json")).write_text(json.dumps(data), encoding="utf-8")
     return data
 

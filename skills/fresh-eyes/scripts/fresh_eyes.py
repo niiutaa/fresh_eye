@@ -8,7 +8,7 @@ Each run lives in ~/.cache/fresh-eyes/runs/<id>/:
   review-N/        one reviewer's disposable copy: project/ before/ findings/ ...
   ready/ verify/   the coordinator's separate copy for re-running reproductions
 
-Commands: prepare, brief, setup, review, export, import, findings, verify, weak-tests, clean, sweep, exec, extract.
+Commands: doctor, prepare, brief, setup, review, export, import, check, findings, verify, weak-tests, clean, sweep, exec.
 All output is JSON except `exec`, which prints the output of the command it ran.
 """
 import argparse
@@ -38,6 +38,7 @@ BINDINGS = ROOT / "bindings"
 
 COMMAND_LIMIT = 300            # seconds per command
 REVIEW_LIMIT = 30 * 60         # seconds per reviewer
+REPAIR_LIMIT = 10 * 60         # seconds to repair badly saved findings
 VERIFY_BUDGET = 9 * 60         # one `verify` call stays under the Bash tool's 10 minute cap
 STALE_AFTER = 3 * 3600         # a run older than this was abandoned
 MAX_BYTES, MAX_FILES = 2 * 1024 ** 3, 200_000
@@ -214,6 +215,26 @@ def clone(src, dst):
     shutil.copytree(src, dst, symlinks=True)
 
 
+def patiently(action):
+    """On Windows, a virus scanner or a program that is just ending can hold a file for a moment."""
+    for wait in (0.1, 0.3, 1, 3) if WINDOWS else ():
+        try:
+            return action()
+        except PermissionError:
+            time.sleep(wait)
+    return action()
+
+
+def same_line_endings(before, after):
+    """Git for Windows converts line endings on checkout. Files that differ only in that have not changed."""
+    old, new = tree_manifest(before), tree_manifest(after)
+    for f in old:
+        if f in new and old[f] != new[f] and not (before / f).is_symlink() and not (after / f).is_symlink():
+            a, b = (before / f).read_bytes(), (after / f).read_bytes()
+            if a != b and a.replace(b"\r\n", b"\n") == b.replace(b"\r\n", b"\n"):
+                (before / f).write_bytes(b)
+
+
 def remove(path):
     path = Path(path)
     if not os.path.lexists(path):
@@ -235,13 +256,15 @@ def remove(path):
     def writable(func, p, _):                  # Windows refuses to delete read-only files
         os.chmod(p, 0o600)
         func(p)
-    shutil.rmtree(path, onerror=writable if WINDOWS else None)
+    patiently(lambda: os.path.lexists(path) and shutil.rmtree(path, onerror=writable if WINDOWS else None))
 
 
 def make_repo(dest, before, after):
     """A new repository with neutral history: "before", then "after"."""
     dest.mkdir(parents=True)
-    env = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    empty = ROOT / "empty-gitconfig"
+    empty.touch()
+    env = {"GIT_CONFIG_GLOBAL": str(empty), "GIT_CONFIG_NOSYSTEM": "1"}
     for who in ("AUTHOR", "COMMITTER"):
         env.update({"GIT_%s_NAME" % who: "fresh-eyes", "GIT_%s_EMAIL" % who: "fresh-eyes@localhost",
                     "GIT_%s_DATE" % who: "2000-01-01T00:00:00Z"})
@@ -436,6 +459,29 @@ def snapshot(root):
     return s
 
 
+def cmd_doctor(_):
+    """What works on this computer. Changes nothing."""
+    RUNS.mkdir(parents=True, exist_ok=True)
+    os.chmod(ROOT, 0o700)
+    unit, results = RUNS / ("doctor-" + uuid.uuid4().hex[:8]), {}
+    unit.mkdir()
+    try:
+        with tempfile.TemporaryDirectory() as t:
+            hidden = Path(os.path.realpath(t))
+            (hidden / "file").touch()
+            for name in sandbox.available():
+                ok, text = sandbox.works(name, unit, [hidden], ROOT)
+                results[name] = "works" if ok else "does not work: " + text[-300:].strip()
+    finally:
+        remove(unit)
+    usable = [n for n, r in results.items() if r == "works"]
+    found = reviewers.installed()
+    out(dict(status="ok" if usable else "no_sandbox", system=sys.platform, python=sys.version.split()[0],
+             git=git(HOME, "--version", check=False), bash=sandbox.find_bash(), sandboxes=results, sandbox_used=usable[0] if usable else None,
+             ai_commands_found=found, note="Whether these AI commands are signed in is not checked." if found else
+             "No Codex or Claude Code command was found. Agents inside your AI tool and `export` still work."))
+
+
 def cmd_prepare(a):
     RUNS.mkdir(parents=True, exist_ok=True)
     os.chmod(ROOT, 0o700)
@@ -461,6 +507,8 @@ def cmd_prepare(a):
         if t["before"]:
             before = d / "pristine/before"
             modules += copy_tree_of(t["repo"], t["before"], before)[1]
+            if not t["after"] and git(root, "config", "core.autocrlf", check=False) in ("true", "input"):
+                same_line_endings(before, after)
         if modules:
             notes.append("Submodule contents missing from committed versions: " + ", ".join(sorted(set(modules))))
         removed, redacted = strip_secrets(after)
@@ -658,7 +706,7 @@ def build_ready(d, state, version):
     ok, log = run_setup(state, unit, "project")
     (unit / "setup.json").write_text(json.dumps(dict(ok=ok, log=log)), encoding="utf-8")
     ready.parent.mkdir(exist_ok=True)
-    unit.rename(ready)
+    patiently(lambda: unit.rename(ready))
 
 
 def cmd_setup(a):
@@ -716,6 +764,28 @@ def unusable(d, state, i):
     if state["mode"] != "quick" and state["spec"].get("test") and not (d / ("review-%d" % i) / "findings/weak-tests.json").is_file():
         faults.append("weak-tests.json is missing. Carry out the section \"Breakage the tests miss\" and save it.")
     return faults
+
+
+def cmd_check(a):
+    """After agents of the user's own tool: ask once for a repair of what cannot be used."""
+    d, state = load(a.run)
+    prompts, asked = [], state.setdefault("repair_asked", [])
+    for i in range(1, len(state["focuses"]) + 1):
+        unit = d / ("review-%d" % i)
+        # Without a report the reviewer did not finish. That is for the user to know, not for a repair.
+        faults = unusable(d, state, i) if i not in asked and (unit / "findings/report.json").is_file() else []
+        if not faults:
+            continue
+        asked.append(i)
+        (unit / "REPAIR.md").write_text(REPAIR.strip() % "\n".join("- " + f for f in faults) + "\n", encoding="utf-8")
+        for b in BINDINGS.glob("*.json"):      # let a new reviewer into this copy
+            if json.loads(b.read_text(encoding="utf-8"))["unit"] == str(unit):
+                b.unlink()
+        (d / ("clock-" + unit.name)).write_text(str(time.time() + REPAIR_LIMIT), encoding="utf-8")
+        prompts.append("Read %s and then %s, and do only what REPAIR.md says." % (unit / "BRIEF.md", unit / "REPAIR.md"))
+    state["prompts"] = state.get("prompts", []) + prompts
+    save(d, state)
+    out(dict(status="repair" if prompts else "ok", prompts=prompts))
 
 
 def cmd_review(a):
@@ -1200,7 +1270,7 @@ def main():
     c.add_argument("--run", required=True)
     c.add_argument("--session", default="")
     c.add_argument("--allow-unverified", action="store_true")
-    for name in ("setup", "review", "export", "import", "findings", "verify", "weak-tests", "clean"):
+    for name in ("setup", "review", "export", "import", "check", "findings", "verify", "weak-tests", "clean"):
         c = s.add_parser(name)
         c.add_argument("--run", required=True)
         if name == "verify":
@@ -1214,6 +1284,7 @@ def main():
         if name == "clean":
             c.add_argument("--keep-findings", action="store_true")
     s.add_parser("sweep")
+    s.add_parser("doctor")
     c = s.add_parser("exec")
     c.add_argument("--unit", required=True)
     c.add_argument("--deadline", type=float)

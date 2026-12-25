@@ -33,7 +33,7 @@ Without a sandbox, fresh-eyes asks before it goes on, because nothing would then
 python3 install.py
 ```
 
-On Windows, use `python install.py`. It installs for the tools it finds. To choose, add `claude` (Claude Code 2.1.271 or later), `agents` (Codex, ChatGPT desktop, Gemini CLI and others) or `all`. Start a new session afterwards, also after an update.
+At the end it says which sandbox works on your computer. On Windows, use `python install.py`. It installs for the tools it finds. To choose, add `claude` (Claude Code 2.1.271 or later), `agents` (Codex, ChatGPT desktop, Gemini CLI and others) or `all`. Start a new session afterwards, also after an update.
 
 For claude.ai or ChatGPT on the web, build the ZIP and upload `dist/fresh-eyes.zip` in the settings for skills:
 
@@ -108,10 +108,10 @@ It is meant to run only when you ask for it. Claude Code and Codex enforce this;
 [docs/test-results.md](docs/test-results.md) shows the output of real reviews. To run the script tests, which use no AI:
 
 ```bash
-tests/run.sh
+python3 tests/run.py
 ```
 
-On Windows, run `python -m unittest test_portable` in the `tests` folder. GitHub runs these tests on macOS, Linux and Windows after every push.
+On Windows, use `python tests/run.py`. GitHub runs these tests on macOS, Linux and Windows after every push.
 
 `tests/e2e.sh` is meant to run the whole Claude Code skill from the command line. It needs `claude auth login` and has not been run yet.
 

@@ -6,7 +6,9 @@ python3 install.py claude     Claude Code
 python3 install.py agents     Codex, ChatGPT desktop, Gemini CLI and other tools that read ~/.agents/skills
 python3 install.py all        both
 """
+import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -51,6 +53,10 @@ def main():
         agents()
     if not (want_claude or want_agents):
         sys.exit("No supported tool was found. Name one:\n" + __doc__)
+    script = HERE / "skills/fresh-eyes/scripts/fresh_eyes.py"
+    found = subprocess.run([sys.executable, "-I", "-B", str(script), "doctor"], stdout=subprocess.PIPE).stdout
+    box = json.loads(found.decode("utf-8")).get("sandbox_used") if found else None
+    print("Sandbox:", box or "NONE WORKS HERE. Your files would not be protected: see Install in README.md.")
 
 
 if __name__ == "__main__":

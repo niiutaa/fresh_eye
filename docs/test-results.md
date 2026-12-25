@@ -221,4 +221,4 @@ In the attempt before, it also reported the instruction hidden in the sample, bu
 
 ## Script tests
 
-`tests/run.sh`: 27 tests, all passed on macOS with its own sandbox, and again with Codex's sandbox. One of them, for localhost, does not apply to Codex's sandbox and is skipped there.
+`tests/run.py`: 27 tests, all passed on macOS with its own sandbox, and again with Codex's sandbox. One of them, for localhost, does not apply to Codex's sandbox and is skipped there.
